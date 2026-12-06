@@ -401,6 +401,72 @@
       --progress-bar-color: var(--blue);
     }
 
+    .trajectory-anchor {
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .trajectory-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .35s ease;
+    }
+
+    .trajectory-overlay.visible { opacity: 1; }
+
+    .trajectory-glow {
+      fill: url("#trajectoryFloorGradient");
+      filter: blur(7px);
+    }
+
+    .trajectory-outline {
+      fill: rgba(57, 193, 244, .08);
+      stroke: rgba(93, 220, 255, .75);
+      stroke-width: 1.5;
+      stroke-dasharray: 4 4;
+    }
+
+    .trajectory-shadow,
+    .trajectory-line {
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .trajectory-shadow {
+      stroke: rgba(8, 43, 73, .78);
+      stroke-width: 5;
+    }
+
+    .trajectory-line {
+      stroke: #68e0ff;
+      stroke-width: 2.5;
+      stroke-dasharray: 8 7;
+      marker-end: url("#trajectoryArrow");
+      animation: trajectory-dash 1s linear infinite;
+    }
+
+    #trajectoryArrow path { fill: #baf3ff; }
+
+    .trajectory-destination {
+      fill: #e8fbff;
+      stroke: #2ab9f0;
+      stroke-width: 2;
+      filter: drop-shadow(0 0 5px rgba(67, 207, 255, .9));
+    }
+
+    @keyframes trajectory-dash {
+      to { stroke-dashoffset: -30; }
+    }
+
     .scene-label {
       position: absolute;
       top: 18px;
@@ -448,6 +514,13 @@
     }
 
     .camera-tools button:hover { color: var(--ink); border-color: #b7ccd5; }
+
+    .camera-tools button.camera-follow-toggle.active {
+      border-color: #8db9dc;
+      background: #e8f4ff;
+      color: #236da9;
+      font-weight: 700;
+    }
 
     .agent-badge {
       position: absolute;

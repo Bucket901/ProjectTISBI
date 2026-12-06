@@ -115,10 +115,14 @@
         <model-viewer
           id="officeViewer"
           src="assets/Academic_KUB_V9_LIVE_OFFICE/office_demo.glb"
+          alt="Трёхмерная модель учебного офиса ТИСБИ"
+          aria-label="Трёхмерная модель учебного офиса ТИСБИ"
           camera-controls
+          interaction-prompt="none"
           touch-action="pan-y"
           autoplay
           animation-name="Office_Day_64s"
+          interpolation-decay="200"
           exposure="1"
           shadow-intensity=".35"
           environment-image="neutral"
@@ -129,13 +133,32 @@
           <div slot="progress-bar"></div>
         </model-viewer>
 
+        <svg class="trajectory-overlay" id="trajectoryOverlay" aria-hidden="true">
+          <defs>
+            <radialGradient id="trajectoryFloorGradient">
+              <stop offset="0" stop-color="#57d8ff" stop-opacity=".42"></stop>
+              <stop offset=".62" stop-color="#43bbf4" stop-opacity=".24"></stop>
+              <stop offset="1" stop-color="#43bbf4" stop-opacity="0"></stop>
+            </radialGradient>
+            <marker id="trajectoryArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z"></path>
+            </marker>
+          </defs>
+          <polygon class="trajectory-glow" id="trajectoryGlow"></polygon>
+          <polygon class="trajectory-outline" id="trajectoryOutline"></polygon>
+          <path class="trajectory-shadow" id="trajectoryShadow"></path>
+          <path class="trajectory-line" id="trajectoryPath"></path>
+          <circle class="trajectory-destination" id="trajectoryDestination" r="5"></circle>
+        </svg>
+
         <div class="camera-tools" aria-label="Камера">
           <button data-camera="35deg 67deg auto" data-label="Весь офис">Весь офис</button>
           <button data-camera="5deg 70deg auto" data-label="Переговорная">Переговорная</button>
           <button data-camera="60deg 62deg auto" data-label="Учебный блок">Учебный блок</button>
+          <button class="camera-follow-toggle active" id="cameraFollowToggle" type="button" aria-pressed="true">Следовать за активным агентом</button>
         </div>
 
-        <div class="agent-badge" id="agentBadge">
+        <div class="agent-badge hidden" id="agentBadge">
           <i></i>
           <span id="badgeText">Координатор принимает задачу</span>
         </div>

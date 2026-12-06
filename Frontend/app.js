@@ -2,12 +2,47 @@
 const API_BASE_URL = "";
 
 const agents = [
-  { name: "Координатор", zone: "Reception", orbit: "35deg 67deg auto", badge: "Координатор принимает задачу" },
-  { name: "Методист", zone: "MethodRoom", orbit: "45deg 62deg auto", badge: "Методист разбирает требования" },
-  { name: "Планировщик", zone: "ScheduleRoom", orbit: "-18deg 62deg auto", badge: "Планировщик собирает ограничения" },
-  { name: "Куратор", zone: "CuratorRoom", orbit: "-58deg 68deg auto", badge: "Куратор готовит план действий" },
-  { name: "Ревьюер", zone: "MeetingRoom", orbit: "5deg 70deg auto", badge: "Ревьюер проверяет результат" }
+  { name: "Координатор", zone: "Reception", routeId: "Coordinator", badge: "Координатор принимает задачу" },
+  { name: "Методист", zone: "MethodRoom", routeId: "Methodist", badge: "Методист разбирает требования" },
+  { name: "Планировщик", zone: "ScheduleRoom", routeId: "Planner", badge: "Планировщик собирает ограничения" },
+  { name: "Куратор", zone: "CuratorRoom", routeId: "Curator", badge: "Куратор готовит план действий" },
+  { name: "Ревьюер", zone: "MeetingRoom", routeId: "Reviewer", badge: "Ревьюер проверяет результат" }
 ];
+
+const AGENT_HEAD_OFFSET = 1.15;
+
+// Movement entries are [startSeconds, endSeconds, targetX, targetY, targetZ] from routes.json.
+const agentRoutes = {
+  Coordinator: {
+    initial: [-7.15, 0.09, 2.75],
+    moves: [
+      [3, 5.998, -4.95, 0.09, 2.75], [5.998, 7.496, -4.95, 0.09, 1.65],
+      [7.496, 14.241, 0, 0.09, 1.65], [14.241, 16.121, 0, 0.09, 0.27],
+      [16.121, 16.479, 0, 0.29, 0.1], [16.479, 17.229, 0, 0.44, -0.43],
+      [17.229, 17.854, 0, 0.6, -0.86], [17.854, 19, 0, 0.56, -1.7],
+      [33, 34.289, 0, 0.6, -0.86], [34.289, 34.992, 0, 0.44, -0.43],
+      [34.992, 35.837, 0, 0.29, 0.1], [35.837, 36.239, 0, 0.09, 0.27],
+      [36.239, 38.354, 0, 0.09, 1.65], [38.354, 45.942, -4.95, 0.09, 1.65],
+      [45.942, 47.628, -4.95, 0.09, 2.75], [47.628, 51, -7.15, 0.09, 2.75]
+    ]
+  },
+  Methodist: {
+    initial: [-6.7, 0.56, -1.7],
+    moves: [[2, 7, -3.05, 0.56, -1.7], [13, 18, -6.7, 0.56, -1.7]]
+  },
+  Planner: {
+    initial: [-1.6, 0.56, -1.7],
+    moves: [[50, 53, -0.25, 0.56, -1.7], [56, 60, -1.6, 0.56, -1.7]]
+  },
+  Curator: {
+    initial: [2.15, 0.56, -1.7],
+    moves: [[9, 12, 3.72, 0.56, -1.7], [27, 30, 2.15, 0.56, -1.7]]
+  },
+  Reviewer: {
+    initial: [6.8, 0.56, -1.7],
+    moves: [[9, 12, 5.1, 0.56, -1.7], [27, 30, 6.8, 0.56, -1.7]]
+  }
+};
 
 const modeCopy = {
   mock: {
@@ -35,6 +70,7 @@ let timer = null;
 let speed = 1;
 let animationAvailable = false;
 let sceneAnimationPlaying = false;
+let cameraFollowEnabled = true;
 let currentMarkdown = "";
 let currentTitle = "";
 
@@ -48,6 +84,14 @@ const stepName = document.querySelector("#stepName");
 const playButton = document.querySelector("#playButton");
 const systemStatus = document.querySelector("#systemStatus");
 const runButton = document.querySelector("#runButton");
+const cameraFollowToggle = document.querySelector("#cameraFollowToggle");
+const trajectoryOverlay = document.querySelector("#trajectoryOverlay");
+const trajectoryPath = document.querySelector("#trajectoryPath");
+const trajectoryShadow = document.querySelector("#trajectoryShadow");
+const trajectoryGlow = document.querySelector("#trajectoryGlow");
+const trajectoryOutline = document.querySelector("#trajectoryOutline");
+const trajectoryDestination = document.querySelector("#trajectoryDestination");
+const scene = document.querySelector(".scene");
 const timelineSteps = document.querySelector("#timelineSteps");
 const resultTitle = document.querySelector("#resultTitle");
 const resultLabel = document.querySelector("#resultLabel");
@@ -95,6 +139,7 @@ function collectTask() {
 }
 
 function setMode(mode) {
+  clearActiveTrajectory();
   currentMode = mode;
   document.querySelector('[data-mode="server"]').disabled = !API_BASE_URL;
   document.querySelectorAll(".mode-switch button").forEach(button => {
@@ -392,10 +437,196 @@ function renderStep(index, scenario) {
   stepCounter.textContent = `Шаг ${currentStep + 1} из ${scenario.steps.length}`;
   stepName.textContent = step.name;
   progressBar.style.width = `${((currentStep + 1) / scenario.steps.length) * 100}%`;
-  viewer.setAttribute("camera-orbit", step.orbit || agents[currentStep % agents.length].orbit);
+  if (cameraFollowEnabled) focusCameraOnStep(step);
+  activateTrajectory(step);
   clearTimeout(badge.hideTimer);
   badge.hideTimer = setTimeout(() => badge.classList.add("hidden"), 3200);
 }
+
+function getAgentForStep(step) {
+  return agents.find(item => item.zone === step.zone) || agents[currentStep % agents.length];
+}
+
+function updateCameraTarget(position) {
+  const [x, y, z] = position;
+  const target = `${x.toFixed(2)}m ${(y + AGENT_HEAD_OFFSET).toFixed(2)}m ${z.toFixed(2)}m`;
+  if (viewer.getAttribute("camera-target") !== target) {
+    viewer.setAttribute("camera-target", target);
+  }
+}
+
+function focusCameraOnStep(step) {
+  const agent = getAgentForStep(step);
+  updateCameraTarget(getRoutePosition(agentRoutes[agent.routeId], viewer.currentTime).position);
+}
+
+function setCameraFollowEnabled(enabled) {
+  cameraFollowEnabled = enabled;
+  cameraFollowToggle.classList.toggle("active", enabled);
+  cameraFollowToggle.setAttribute("aria-pressed", String(enabled));
+  if (enabled && activeScenario?.steps?.[currentStep]) {
+    focusCameraOnStep(activeScenario.steps[currentStep]);
+  }
+}
+
+cameraFollowToggle.addEventListener("click", () => {
+  setCameraFollowEnabled(!cameraFollowEnabled);
+});
+
+viewer.addEventListener("camera-change", event => {
+  if (event.detail?.source === "user-interaction") setCameraFollowEnabled(false);
+});
+
+function getRoutePosition(route, time) {
+  let position = route.initial;
+  for (const [segmentIndex, [start, end, targetX, targetY, targetZ]] of route.moves.entries()) {
+    if (time < start) break;
+    if (time < end) {
+      const progress = (time - start) / (end - start);
+      return {
+        position: position.map((coordinate, index) => coordinate + ([targetX, targetY, targetZ][index] - coordinate) * progress),
+        segmentStart: position,
+        destination: [targetX, targetY, targetZ],
+        progress,
+        segmentIndex
+      };
+    }
+    position = [targetX, targetY, targetZ];
+  }
+  return { position, destination: null };
+}
+
+function createTrajectoryAnchor(position) {
+  const name = `hotspot-trajectory-${trajectoryAnchorSequence++}`;
+  const anchor = document.createElement("span");
+  anchor.className = "trajectory-anchor";
+  anchor.slot = name;
+  anchor.dataset.position = position.map(coordinate => `${coordinate.toFixed(3)}m`).join(" ");
+  anchor.dataset.normal = "0m 1m 0m";
+  anchor.setAttribute("aria-hidden", "true");
+  viewer.append(anchor);
+  return { name, element: anchor };
+}
+
+function removeTrajectoryAnchors() {
+  if (!activeTrajectoryAnchors) return;
+  activeTrajectoryAnchors.points.forEach(anchor => anchor.element.remove());
+  activeTrajectoryAnchors = null;
+}
+
+function ensureTrajectoryAnchors(routeState) {
+  if (activeTrajectoryAnchors?.segmentIndex === routeState.segmentIndex) return true;
+
+  removeTrajectoryAnchors();
+  const [x, y, z] = routeState.destination;
+  const floorY = Math.max(0.01, y - 0.08);
+  const positions = [
+    routeState.segmentStart,
+    routeState.destination,
+    [x - 0.65, floorY, z - 0.55],
+    [x + 0.65, floorY, z - 0.55],
+    [x + 0.65, floorY, z + 0.55],
+    [x - 0.65, floorY, z + 0.55]
+  ];
+  activeTrajectoryAnchors = {
+    segmentIndex: routeState.segmentIndex,
+    points: positions.map(createTrajectoryAnchor)
+  };
+  return false;
+}
+
+function getHotspotPoint(name, sceneRect) {
+  const hotspot = viewer.queryHotspot(name);
+  if (!hotspot) return null;
+  const viewerRect = viewer.getBoundingClientRect();
+  return {
+    x: viewerRect.left - sceneRect.left + hotspot.canvasPosition.x,
+    y: viewerRect.top - sceneRect.top + hotspot.canvasPosition.y
+  };
+}
+
+function hideTrajectory() {
+  trajectoryOverlay.classList.remove("visible");
+}
+
+function drawTrajectory() {
+  if (!activeTrajectoryRoute || !viewer.loaded) return;
+
+  const routeState = getRoutePosition(activeTrajectoryRoute, viewer.currentTime);
+  if (!routeState.destination) {
+    hideTrajectory();
+    removeTrajectoryAnchors();
+    return;
+  }
+  if (!ensureTrajectoryAnchors(routeState)) return;
+
+  const sceneRect = scene.getBoundingClientRect();
+  trajectoryOverlay.setAttribute("viewBox", `0 0 ${sceneRect.width} ${sceneRect.height}`);
+  const [startAnchor, endAnchor, ...floorAnchors] = activeTrajectoryAnchors.points;
+  const segmentStart = getHotspotPoint(startAnchor.name, sceneRect);
+  const end = getHotspotPoint(endAnchor.name, sceneRect);
+  const corners = floorAnchors.map(anchor => getHotspotPoint(anchor.name, sceneRect));
+  if (!segmentStart || !end || corners.some(point => !point)) {
+    hideTrajectory();
+    return;
+  }
+  const start = {
+    x: segmentStart.x + (end.x - segmentStart.x) * routeState.progress,
+    y: segmentStart.y + (end.y - segmentStart.y) * routeState.progress
+  };
+  const line = `M ${start.x} ${start.y} L ${end.x} ${end.y}`;
+  const floorPoints = corners.map(point => `${point.x},${point.y}`).join(" ");
+
+  trajectoryPath.setAttribute("d", line);
+  trajectoryShadow.setAttribute("d", line);
+  trajectoryGlow.setAttribute("points", floorPoints);
+  trajectoryOutline.setAttribute("points", floorPoints);
+  trajectoryDestination.setAttribute("cx", String(end.x));
+  trajectoryDestination.setAttribute("cy", String(end.y));
+  trajectoryOverlay.classList.add("visible");
+}
+
+function updateTrajectoryFrame() {
+  if (!activeTrajectoryRoute) return;
+  if (!viewer.loaded) {
+    trajectoryFrame = requestAnimationFrame(updateTrajectoryFrame);
+    return;
+  }
+
+  const routeState = getRoutePosition(activeTrajectoryRoute, viewer.currentTime);
+  if (cameraFollowEnabled) updateCameraTarget(routeState.position);
+  if (!routeState.destination) {
+    hideTrajectory();
+    removeTrajectoryAnchors();
+    trajectoryFrame = requestAnimationFrame(updateTrajectoryFrame);
+    return;
+  }
+
+  drawTrajectory();
+  trajectoryFrame = requestAnimationFrame(updateTrajectoryFrame);
+}
+
+function activateTrajectory(step) {
+  if (trajectoryFrame !== null) cancelAnimationFrame(trajectoryFrame);
+  hideTrajectory();
+  removeTrajectoryAnchors();
+  const agent = getAgentForStep(step);
+  activeTrajectoryRoute = agentRoutes[agent.routeId];
+  if (activeTrajectoryRoute) {
+    trajectoryFrame = requestAnimationFrame(updateTrajectoryFrame);
+  }
+}
+
+function clearActiveTrajectory() {
+  if (trajectoryFrame !== null) cancelAnimationFrame(trajectoryFrame);
+  trajectoryFrame = null;
+  activeTrajectoryRoute = null;
+  hideTrajectory();
+  removeTrajectoryAnchors();
+}
+
+viewer.addEventListener("camera-change", drawTrajectory);
+window.addEventListener("resize", drawTrajectory);
 
 function stopPlayback(status = "Пауза", pauseScene = true) {
   playing = false;
@@ -433,6 +664,7 @@ function startPlayback(scenario, restartAnimation = false) {
       timer = null;
       playButton.textContent = sceneAnimationPlaying ? "Ⅱ" : "▶";
       systemStatus.textContent = "Демо-результат готов";
+      clearActiveTrajectory();
       document.querySelector('[data-tab="result"]').click();
       return;
     }
@@ -441,6 +673,10 @@ function startPlayback(scenario, restartAnimation = false) {
 }
 
 let activeScenario = null;
+let activeTrajectoryRoute = null;
+let activeTrajectoryAnchors = null;
+let trajectoryAnchorSequence = 0;
+let trajectoryFrame = null;
 
 playButton.addEventListener("click", () => {
   if (sceneAnimationPlaying || playing) {
@@ -459,8 +695,12 @@ playButton.addEventListener("click", () => {
   }
 });
 
-document.querySelectorAll(".camera-tools button").forEach(button => {
-  button.addEventListener("click", () => viewer.setAttribute("camera-orbit", button.dataset.camera));
+document.querySelectorAll(".camera-tools button[data-camera]").forEach(button => {
+  button.addEventListener("click", () => {
+    setCameraFollowEnabled(false);
+    viewer.setAttribute("camera-target", "auto");
+    viewer.setAttribute("camera-orbit", button.dataset.camera);
+  });
 });
 
 document.querySelectorAll(".preset").forEach(button => {
@@ -507,12 +747,14 @@ runButton.addEventListener("click", async () => {
   }
 
   stopPlayback("Подготавливаю результат", false);
+  clearActiveTrajectory();
   runButton.disabled = true;
   runButton.textContent = "Подготовка...";
   try {
     const result = await processTask(payload, currentMode);
     if (currentMode === "manual") {
       activeScenario = null;
+      clearActiveTrajectory();
       renderTimeline(null, true);
       showResult(result, true);
       systemStatus.textContent = "Ручной черновик готов";
@@ -526,6 +768,7 @@ runButton.addEventListener("click", async () => {
       startPlayback(result, true);
     }
   } catch (error) {
+    clearActiveTrajectory();
     systemStatus.textContent = "Не удалось обработать задачу";
     resultTitle.textContent = "Не удалось получить результат";
     resultLabel.textContent = "ОШИБКА";
