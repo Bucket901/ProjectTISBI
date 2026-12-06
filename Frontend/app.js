@@ -517,3 +517,285 @@ document.querySelector("#downloadButton").addEventListener("click", () => {
 });
 
 setMode(currentMode);
+
+const campusModal = document.querySelector("#campusModal");
+const calendarGrid = document.querySelector("#calendarGrid");
+const calendarMonthLabel = document.querySelector("#calendarMonthLabel");
+const calendarFilter = document.querySelector("#calendarFilter");
+const calendarSelectedDateLabel = document.querySelector("#calendarSelectedDate");
+const calendarDayEvents = document.querySelector("#calendarDayEvents");
+const roomDateInput = document.querySelector("#roomDateInput");
+const roomsGrid = document.querySelector("#roomsGrid");
+const roomsSummary = document.querySelector("#roomsSummary");
+
+const roomDefinitions = [
+  { name: "Кабинет 214", type: "Учебная аудитория", building: "Учебный корпус", capacity: "30 мест" },
+  { name: "Кабинет 305", type: "Компьютерный класс", building: "Учебный корпус", capacity: "24 места" },
+  { name: "Кабинет 108", type: "Переговорная", building: "Административный корпус", capacity: "12 мест" },
+  { name: "Актовый зал", type: "Мероприятия и встречи", building: "Главный корпус", capacity: "100 мест" }
+];
+const roomTimes = ["09:00", "10:30", "12:00", "14:00", "15:30", "17:00"];
+const demoRoomBookings = new Set();
+let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let selectedCalendarDate = new Date();
+selectedCalendarDate.setHours(12, 0, 0, 0);
+
+function makeDateKey(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function getDemoEvents(date) {
+  const month = date.toLocaleDateString("ru-RU", { month: "long" });
+  const examplesByDay = {
+    5: [{ type: "council", title: "Рабочая встреча студсовета", time: "15:30", audience: "Студенческий совет" }],
+    12: [{ type: "students", title: "Встреча студенческого клуба", time: "16:00", audience: "Студенты и актив" }],
+    18: [{ type: "council", title: "Планирование мероприятий", time: "14:00", audience: "Студенческий совет" }],
+    20: [{ type: "holiday", title: "Праздничный день студентов · демо", time: "Весь день", audience: "Студенты" }],
+    26: [{ type: "college", title: "День открытых дверей · демо", time: "12:00", audience: "Колледж и гости" }]
+  };
+  return (examplesByDay[date.getDate()] || []).map(event => ({ ...event, month }));
+}
+
+function getVisibleEvents(date) {
+  const events = getDemoEvents(date);
+  const type = calendarFilter.value;
+  return type === "all" ? events : events.filter(event => event.type === type);
+}
+
+function renderCalendarDetails() {
+  calendarSelectedDateLabel.textContent = selectedCalendarDate.toLocaleDateString("ru-RU", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  });
+  calendarDayEvents.replaceChildren();
+
+  const allEvents = getDemoEvents(selectedCalendarDate);
+  const visibleEvents = getVisibleEvents(selectedCalendarDate);
+  if (!visibleEvents.length) {
+    const note = document.createElement("p");
+    note.className = "calendar-free-note";
+    note.textContent = allEvents.length
+      ? "Для выбранного фильтра событий нет. На эту дату могут быть другие события, скрытые фильтром."
+      : "Свободно по демонстрационному плану. Перед организацией проверьте официальное расписание колледжа.";
+    calendarDayEvents.append(note);
+    return;
+  }
+
+  visibleEvents.forEach(event => {
+    const card = document.createElement("article");
+    card.className = "calendar-event-card";
+    card.dataset.type = event.type;
+    const title = document.createElement("strong");
+    title.textContent = event.title;
+    const details = document.createElement("small");
+    details.textContent = `${event.time} · ${event.audience}`;
+    card.append(title, details);
+    calendarDayEvents.append(card);
+  });
+}
+
+function renderCalendar() {
+  calendarMonthLabel.textContent = calendarMonth.toLocaleDateString("ru-RU", {
+    month: "long",
+    year: "numeric"
+  });
+  calendarGrid.replaceChildren();
+
+  const year = calendarMonth.getFullYear();
+  const month = calendarMonth.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
+
+  for (let index = 0; index < firstDayOffset; index += 1) {
+    const blank = document.createElement("span");
+    blank.className = "calendar-empty";
+    calendarGrid.append(blank);
+  }
+
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = new Date(year, month, day, 12);
+    const allEvents = getDemoEvents(date);
+    const visibleEvents = getVisibleEvents(date);
+    const dateKey = makeDateKey(date);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "calendar-day";
+    button.classList.toggle("is-today", dateKey === makeDateKey(new Date()));
+    button.classList.toggle("is-selected", dateKey === makeDateKey(selectedCalendarDate));
+    if (visibleEvents.length) button.classList.add(`has-${visibleEvents[0].type}`);
+    button.setAttribute("aria-label", `${date.toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}, ${visibleEvents.map(event => event.title).join(", ") || (allEvents.length ? "Другие события скрыты фильтром" : "свободно по демо-плану")}`);
+
+    const number = document.createElement("span");
+    number.className = "calendar-day-number";
+    number.textContent = String(day);
+    button.append(number);
+
+    if (visibleEvents.length) {
+      const eventLabel = document.createElement("span");
+      eventLabel.className = "calendar-day-event";
+      eventLabel.textContent = visibleEvents[0].title;
+      button.append(eventLabel);
+    } else if (!allEvents.length) {
+      const freeLabel = document.createElement("span");
+      freeLabel.className = "calendar-day-event";
+      freeLabel.textContent = "Свободно";
+      button.append(freeLabel);
+    }
+
+    button.addEventListener("click", () => {
+      selectedCalendarDate = date;
+      renderCalendar();
+      renderCalendarDetails();
+    });
+    calendarGrid.append(button);
+  }
+
+  while (calendarGrid.children.length < 42) {
+    const blank = document.createElement("span");
+    blank.className = "calendar-empty";
+    calendarGrid.append(blank);
+  }
+
+  renderCalendarDetails();
+}
+
+function getRoomSlotState(date, roomIndex, slotIndex) {
+  const key = `${makeDateKey(date)}-${roomIndex}-${slotIndex}`;
+  if (demoRoomBookings.has(key)) return { key, state: "booked", label: "Моя бронь" };
+
+  const weekday = date.getDay();
+  const occupied = (date.getDate() + roomIndex * 2 + slotIndex * 3) % 6 === 0
+    || (weekday === 1 && slotIndex === 0 && roomIndex % 2 === 0);
+  return {
+    key,
+    state: occupied ? "occupied" : "free",
+    label: occupied ? "Занято" : "Свободно"
+  };
+}
+
+function renderRooms() {
+  if (!roomDateInput.value) return;
+  const [year, month, day] = roomDateInput.value.split("-").map(Number);
+  const date = new Date(year, month - 1, day, 12);
+  roomsGrid.replaceChildren();
+  let freeCount = 0;
+  let occupiedCount = 0;
+
+  roomDefinitions.forEach((room, roomIndex) => {
+    const card = document.createElement("article");
+    card.className = "room-card";
+
+    const heading = document.createElement("div");
+    heading.className = "room-card-heading";
+    const textGroup = document.createElement("div");
+    const title = document.createElement("h4");
+    title.textContent = room.name;
+    const description = document.createElement("p");
+    description.textContent = `${room.type} · ${room.building}`;
+    textGroup.append(title, description);
+    const capacity = document.createElement("span");
+    capacity.className = "room-capacity";
+    capacity.textContent = room.capacity;
+    heading.append(textGroup, capacity);
+
+    const slots = document.createElement("div");
+    slots.className = "room-slots";
+    roomTimes.forEach((time, slotIndex) => {
+      const slot = getRoomSlotState(date, roomIndex, slotIndex);
+      if (slot.state === "occupied") occupiedCount += 1;
+      if (slot.state === "free") freeCount += 1;
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `room-slot ${slot.state}`;
+      button.disabled = slot.state === "occupied";
+      button.append(document.createTextNode(time));
+      const status = document.createElement("small");
+      status.textContent = slot.label;
+      button.append(status);
+      if (slot.state !== "occupied") {
+        button.addEventListener("click", () => {
+          if (demoRoomBookings.has(slot.key)) {
+            demoRoomBookings.delete(slot.key);
+          } else {
+            demoRoomBookings.add(slot.key);
+          }
+          renderRooms();
+        });
+      }
+      slots.append(button);
+    });
+
+    card.append(heading, slots);
+    roomsGrid.append(card);
+  });
+
+  roomsSummary.textContent = `${date.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" })}: ${freeCount} свободных слотов · ${occupiedCount} занято в демо-расписании.`;
+}
+
+function setCampusTab(tabName) {
+  document.querySelectorAll(".campus-window-tab").forEach(button => {
+    const selected = button.dataset.windowTab === tabName;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-selected", String(selected));
+  });
+  document.querySelector("#calendarPanel").hidden = tabName !== "calendar";
+  document.querySelector("#roomsPanel").hidden = tabName !== "rooms";
+  if (tabName === "rooms") renderRooms();
+}
+
+document.querySelector("#campusToolsOpen").addEventListener("click", () => {
+  campusModal.hidden = false;
+  renderCalendar();
+  renderRooms();
+  document.querySelector("#campusToolsClose").focus();
+});
+
+document.querySelector("#campusToolsClose").addEventListener("click", () => {
+  campusModal.hidden = true;
+  document.querySelector("#campusToolsOpen").focus();
+});
+
+campusModal.addEventListener("click", event => {
+  if (event.target === campusModal) campusModal.hidden = true;
+});
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !campusModal.hidden) {
+    campusModal.hidden = true;
+    document.querySelector("#campusToolsOpen").focus();
+  }
+});
+
+document.querySelectorAll(".campus-window-tab").forEach(button => {
+  button.addEventListener("click", () => setCampusTab(button.dataset.windowTab));
+});
+
+document.querySelector("#calendarPrevious").addEventListener("click", () => {
+  calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1);
+  selectedCalendarDate = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1, 12);
+  renderCalendar();
+});
+
+document.querySelector("#calendarNext").addEventListener("click", () => {
+  calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1);
+  selectedCalendarDate = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1, 12);
+  renderCalendar();
+});
+
+document.querySelector("#calendarToday").addEventListener("click", () => {
+  selectedCalendarDate = new Date();
+  selectedCalendarDate.setHours(12, 0, 0, 0);
+  calendarMonth = new Date(selectedCalendarDate.getFullYear(), selectedCalendarDate.getMonth(), 1);
+  renderCalendar();
+});
+
+calendarFilter.addEventListener("change", renderCalendar);
+roomDateInput.value = makeDateKey(new Date());
+roomDateInput.addEventListener("change", renderRooms);
+renderCalendar();

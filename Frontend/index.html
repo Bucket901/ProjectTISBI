@@ -20,6 +20,10 @@
         </div>
       </div>
       <div class="top-status"><span class="status-dot"></span><span id="systemStatus">Система готова</span></div>
+      <button class="tools-launcher" id="campusToolsOpen" type="button">
+        <span class="tools-launcher-icon" aria-hidden="true">▦</span>
+        <span>Календарь и кабинеты</span>
+      </button>
       <div class="mode-switch" aria-label="Режим обработки">
         <button class="active" data-mode="mock">Имитация ИИ</button>
         <button data-mode="manual">Ручной режим</button>
@@ -174,6 +178,89 @@
         </div>
       </aside>
     </section>
+
+    <div class="campus-modal" id="campusModal" hidden>
+      <section class="campus-window" role="dialog" aria-modal="true" aria-labelledby="campusWindowTitle">
+        <header class="campus-window-header">
+          <div class="campus-window-brand">
+            <span class="campus-window-icon" aria-hidden="true">Т</span>
+            <div>
+              <p>КОЛЛЕДЖ ТИСБИ · КАЗАНЬ</p>
+              <h2 id="campusWindowTitle">Календарь и кабинеты</h2>
+            </div>
+          </div>
+          <button class="window-close" id="campusToolsClose" type="button" aria-label="Закрыть окно">×</button>
+        </header>
+
+        <div class="campus-demo-note">
+          <strong>Демо-данные</strong>
+          <span>События, занятость аудиторий и бронирования пока примерные и хранятся только в этой вкладке.</span>
+        </div>
+
+        <div class="campus-window-tabs" role="tablist" aria-label="Инструменты колледжа">
+          <button class="campus-window-tab active" id="calendarTabButton" type="button" data-window-tab="calendar" role="tab" aria-selected="true">Календарь событий</button>
+          <button class="campus-window-tab" id="roomsTabButton" type="button" data-window-tab="rooms" role="tab" aria-selected="false">Свободные кабинеты</button>
+        </div>
+
+        <section class="campus-window-content active" id="calendarPanel" role="tabpanel" aria-labelledby="calendarTabButton">
+          <div class="calendar-toolbar">
+            <div class="month-controls">
+              <button class="month-arrow" id="calendarPrevious" type="button" aria-label="Предыдущий месяц">‹</button>
+              <h3 id="calendarMonthLabel"></h3>
+              <button class="month-arrow" id="calendarNext" type="button" aria-label="Следующий месяц">›</button>
+              <button class="today-button" id="calendarToday" type="button">Сегодня</button>
+            </div>
+            <label class="calendar-filter-label">
+              <span>Показать</span>
+              <select id="calendarFilter">
+                <option value="all">Все события</option>
+                <option value="council">Студсовет</option>
+                <option value="students">Для студентов</option>
+                <option value="holiday">Праздничные дни</option>
+                <option value="college">События колледжа</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="calendar-layout">
+            <div class="calendar-main">
+              <div class="calendar-weekdays" aria-hidden="true">
+                <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+              </div>
+              <div class="calendar-grid" id="calendarGrid" aria-label="Календарь месяца"></div>
+              <div class="calendar-legend">
+                <span><i class="legend-dot council"></i>Студсовет</span>
+                <span><i class="legend-dot student"></i>Студенческое</span>
+                <span><i class="legend-dot holiday"></i>Праздник</span>
+                <span><i class="legend-dot free"></i>Свободно в демо</span>
+              </div>
+            </div>
+
+            <aside class="calendar-day-panel">
+              <p class="calendar-panel-kicker">ВЫБРАННАЯ ДАТА</p>
+              <h3 id="calendarSelectedDate">Выберите день</h3>
+              <div id="calendarDayEvents" class="calendar-day-events"></div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="campus-window-content" id="roomsPanel" role="tabpanel" aria-labelledby="roomsTabButton" hidden>
+          <div class="rooms-toolbar">
+            <div>
+              <h3>Занятость учебных помещений</h3>
+              <p>Выберите дату, чтобы посмотреть демонстрационные свободные слоты.</p>
+            </div>
+            <label class="room-date-label">
+              <span>Дата</span>
+              <input id="roomDateInput" type="date">
+            </label>
+          </div>
+          <div class="rooms-summary" id="roomsSummary"></div>
+          <div class="rooms-grid" id="roomsGrid"></div>
+          <p class="rooms-footnote">Нажатие на свободное время создаёт временную демо-бронь в открытой вкладке. Нажмите «Моя бронь» повторно, чтобы снять её. Для реального бронирования потребуется сервер.</p>
+        </section>
+      </section>
+    </div>
   </main>
 
   <script src="app.js" defer></script>
