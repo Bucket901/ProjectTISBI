@@ -418,6 +418,16 @@
       box-shadow: 0 4px 14px rgba(40,75,90,.07);
     }
 
+    .scene-live-badge {
+      border-radius: 99px;
+      padding: 4px 7px;
+      background: #e7f3ff;
+      color: #2672b2;
+      font-size: 9px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
     .camera-tools {
       position: absolute;
       right: 16px;

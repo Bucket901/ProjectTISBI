@@ -107,26 +107,32 @@
       </aside>
 
       <section class="scene" aria-label="Трёхмерная сцена офиса">
-        <div class="scene-label"><span class="status-dot"></span>Учебный офис ТИСБИ · 5 зон</div>
+        <div class="scene-label">
+          <span class="status-dot"></span>
+          <span>Учебный офис ТИСБИ · 5 зон</span>
+          <span class="scene-live-badge" id="sceneAnimationStatus">Загрузка анимации</span>
+        </div>
         <model-viewer
           id="officeViewer"
-          src="assets/office.glb"
+          src="assets/Academic_KUB_V9_LIVE_OFFICE/office_demo.glb"
           camera-controls
           touch-action="pan-y"
+          autoplay
+          animation-name="Office_Day_64s"
           exposure="1"
           shadow-intensity=".35"
           environment-image="neutral"
-          camera-orbit="35deg 67deg 8m"
-          field-of-view="28deg"
+          camera-orbit="35deg 67deg auto"
+          field-of-view="35deg"
           ar-status="not-presenting"
         >
           <div slot="progress-bar"></div>
         </model-viewer>
 
         <div class="camera-tools" aria-label="Камера">
-          <button data-camera="35deg 67deg 8m" data-label="Весь офис">Весь офис</button>
-          <button data-camera="5deg 70deg 5m" data-label="Переговорная">Переговорная</button>
-          <button data-camera="60deg 62deg 5m" data-label="Учебный блок">Учебный блок</button>
+          <button data-camera="35deg 67deg auto" data-label="Весь офис">Весь офис</button>
+          <button data-camera="5deg 70deg auto" data-label="Переговорная">Переговорная</button>
+          <button data-camera="60deg 62deg auto" data-label="Учебный блок">Учебный блок</button>
         </div>
 
         <div class="agent-badge" id="agentBadge">

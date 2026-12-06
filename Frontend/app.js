@@ -2,11 +2,11 @@
 const API_BASE_URL = "";
 
 const agents = [
-  { name: "Координатор", zone: "Reception", orbit: "35deg 67deg 8m", badge: "Координатор принимает задачу" },
-  { name: "Методист", zone: "MethodRoom", orbit: "45deg 62deg 5m", badge: "Методист разбирает требования" },
-  { name: "Планировщик", zone: "ScheduleRoom", orbit: "-18deg 62deg 5m", badge: "Планировщик собирает ограничения" },
-  { name: "Куратор", zone: "CuratorRoom", orbit: "-58deg 68deg 5m", badge: "Куратор готовит план действий" },
-  { name: "Ревьюер", zone: "MeetingRoom", orbit: "5deg 70deg 5m", badge: "Ревьюер проверяет результат" }
+  { name: "Координатор", zone: "Reception", orbit: "35deg 67deg auto", badge: "Координатор принимает задачу" },
+  { name: "Методист", zone: "MethodRoom", orbit: "45deg 62deg auto", badge: "Методист разбирает требования" },
+  { name: "Планировщик", zone: "ScheduleRoom", orbit: "-18deg 62deg auto", badge: "Планировщик собирает ограничения" },
+  { name: "Куратор", zone: "CuratorRoom", orbit: "-58deg 68deg auto", badge: "Куратор готовит план действий" },
+  { name: "Ревьюер", zone: "MeetingRoom", orbit: "5deg 70deg auto", badge: "Ревьюер проверяет результат" }
 ];
 
 const modeCopy = {
@@ -33,10 +33,13 @@ let currentStep = 0;
 let playing = false;
 let timer = null;
 let speed = 1;
+let animationAvailable = false;
+let sceneAnimationPlaying = false;
 let currentMarkdown = "";
 let currentTitle = "";
 
 const viewer = document.querySelector("#officeViewer");
+const sceneAnimationStatus = document.querySelector("#sceneAnimationStatus");
 const badge = document.querySelector("#agentBadge");
 const badgeText = document.querySelector("#badgeText");
 const progressBar = document.querySelector("#progressBar");
@@ -52,6 +55,33 @@ const resultNote = document.querySelector("#resultNote");
 const resultText = document.querySelector("#resultText");
 const manualResultField = document.querySelector("#manualResultField");
 const manualResultInput = document.querySelector("#manualResultInput");
+
+function initializeOfficeAnimation() {
+  const animations = viewer.availableAnimations || [];
+  if (!animations.length) {
+    sceneAnimationStatus.textContent = "Анимация не найдена";
+    return;
+  }
+
+  const animationName = animations.includes("Office_Day_64s") ? "Office_Day_64s" : animations[0];
+  viewer.animationName = animationName;
+  viewer.timeScale = speed;
+  viewer.play();
+  animationAvailable = true;
+  sceneAnimationPlaying = true;
+  playButton.textContent = "Ⅱ";
+  sceneAnimationStatus.textContent = animationName === "Office_Day_64s"
+    ? "Живая сцена · 64 сек"
+    : "Анимация запущена";
+}
+
+viewer.addEventListener("load", initializeOfficeAnimation);
+viewer.addEventListener("error", () => {
+  animationAvailable = false;
+  sceneAnimationPlaying = false;
+  sceneAnimationStatus.textContent = "Не удалось загрузить сцену";
+});
+if (viewer.loaded) initializeOfficeAnimation();
 
 function collectTask() {
   return {
@@ -367,38 +397,65 @@ function renderStep(index, scenario) {
   badge.hideTimer = setTimeout(() => badge.classList.add("hidden"), 3200);
 }
 
-function stopPlayback(status = "Пауза") {
+function stopPlayback(status = "Пауза", pauseScene = true) {
   playing = false;
   clearInterval(timer);
   timer = null;
+  if (pauseScene && animationAvailable) {
+    viewer.pause();
+    sceneAnimationPlaying = false;
+    sceneAnimationStatus.textContent = "Анимация на паузе";
+  }
   playButton.textContent = "▶";
   systemStatus.textContent = status;
 }
 
-function startPlayback(scenario) {
+function startPlayback(scenario, restartAnimation = false) {
   if (!scenario?.steps?.length) return;
-  if (currentStep >= scenario.steps.length - 1) renderStep(0, scenario);
+  if (currentStep >= scenario.steps.length - 1) {
+    renderStep(0, scenario);
+    restartAnimation = true;
+  }
+  if (animationAvailable) {
+    if (restartAnimation) viewer.currentTime = 0;
+    viewer.timeScale = speed;
+    viewer.play();
+    sceneAnimationPlaying = true;
+    sceneAnimationStatus.textContent = "Живая сцена · 64 сек";
+  }
   playing = true;
   playButton.textContent = "Ⅱ";
   systemStatus.textContent = "Демо-агенты выполняют задачу";
   timer = setInterval(() => {
     if (currentStep >= scenario.steps.length - 1) {
-      stopPlayback("Демо-результат готов");
+      playing = false;
+      clearInterval(timer);
+      timer = null;
+      playButton.textContent = sceneAnimationPlaying ? "Ⅱ" : "▶";
+      systemStatus.textContent = "Демо-результат готов";
       document.querySelector('[data-tab="result"]').click();
       return;
     }
     renderStep(currentStep + 1, scenario);
-  }, 2200 / speed);
+  }, 2600 / speed);
 }
 
 let activeScenario = null;
 
 playButton.addEventListener("click", () => {
-  if (!activeScenario) return;
-  if (playing) {
+  if (sceneAnimationPlaying || playing) {
     stopPlayback();
-  } else {
+  } else if (activeScenario) {
     startPlayback(activeScenario);
+  } else if (animationAvailable) {
+    viewer.timeScale = speed;
+    viewer.play();
+    sceneAnimationPlaying = true;
+    sceneAnimationStatus.textContent = "Живая сцена · 64 сек";
+    playButton.textContent = "Ⅱ";
+    systemStatus.textContent = "Демо-анимация офиса";
+  } else {
+    systemStatus.textContent = "Анимация сцены недоступна";
   }
 });
 
@@ -415,7 +472,7 @@ document.querySelectorAll(".preset").forEach(button => {
 
 document.querySelectorAll(".mode-switch button").forEach(button => {
   button.addEventListener("click", () => {
-    stopPlayback();
+    stopPlayback("Пауза", false);
     setMode(button.dataset.mode);
   });
 });
@@ -432,6 +489,7 @@ document.querySelectorAll(".tab").forEach(button => {
 document.querySelector("#speedButton").addEventListener("click", event => {
   speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1;
   event.currentTarget.textContent = `${speed}×`;
+  if (animationAvailable) viewer.timeScale = speed;
   if (playing && activeScenario) {
     stopPlayback("Пауза");
     startPlayback(activeScenario);
@@ -448,7 +506,7 @@ runButton.addEventListener("click", async () => {
     return;
   }
 
-  stopPlayback("Подготавливаю результат");
+  stopPlayback("Подготавливаю результат", false);
   runButton.disabled = true;
   runButton.textContent = "Подготовка...";
   try {
@@ -465,7 +523,7 @@ runButton.addEventListener("click", async () => {
       renderStep(0, result);
       showResult(result);
       document.querySelector('[data-tab="timeline"]').click();
-      startPlayback(result);
+      startPlayback(result, true);
     }
   } catch (error) {
     systemStatus.textContent = "Не удалось обработать задачу";
